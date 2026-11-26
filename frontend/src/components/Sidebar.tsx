@@ -87,7 +87,11 @@ export function RunForm({ status, settings, busy, onRun, onOpenSettings }: FormP
           </button>
         </div>
         <p className="note">
-          {isMock ? MOCK_NOTE : `${provider?.label}: a real AI model decides what to look at and what to fix, step by step, using your API key.`}
+          {isMock
+            ? MOCK_NOTE
+            : `${provider?.label}: a real AI model decides what to look at and what to fix, step by step, ${
+                provider?.key_required ? 'using your API key' : 'running on this computer'
+              }.`}
         </p>
         {provider && !provider.ready && <small className="hint warn-text">No API key yet: open AI settings to add one.</small>}
       </div>

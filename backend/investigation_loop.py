@@ -98,6 +98,8 @@ _SECRET_ASSIGNMENT = re.compile(
 )
 _BEARER_SECRET = re.compile(r"(?i)\bBearer\s+[^\s,;]+")
 _JSON_FENCE = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
+# Small local reasoning models (e.g. Qwen3 on Ollama) can put <think>...</think> before the answer.
+_THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 
 
 class ModelClient(Protocol):
@@ -354,7 +356,7 @@ def _failure_lines(test_result: dict[str, Any] | None) -> list[str]:
 
 
 def _model_assessment(content: str | None) -> tuple[dict[str, Any], str]:
-    response = _redact_text(content or "").strip()
+    response = _THINK_BLOCK.sub("", _redact_text(content or "")).strip()
     # Live models often wrap the requested object in a ```json fence or surrounding prose.
     fenced = _JSON_FENCE.search(response)
     candidates = [response] + ([fenced.group(1)] if fenced else []) + [response[response.find("{") : response.rfind("}") + 1]]

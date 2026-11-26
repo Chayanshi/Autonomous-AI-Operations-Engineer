@@ -115,6 +115,51 @@ def test_missing_usage_is_reported_as_unknown_not_zero() -> None:
     assert turn.usage is None
 
 
+def test_ollama_runs_locally_without_a_key_and_waits_longer(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("OLLAMA_API_KEY", "OLLAMA_BASE_URL", "OLLAMA_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(model_client, "load_dotenv", lambda: None)
+    openai_factory = Mock(return_value=Mock())
+    monkeypatch.setattr(model_client, "OpenAI", openai_factory)
+
+    client = model_client.ChatModelClient.for_provider("ollama")
+
+    openai_factory.assert_called_once_with(
+        api_key=model_client.LOCAL_PLACEHOLDER_KEY,
+        base_url="http://localhost:11434/v1",
+        timeout=model_client.LOCAL_REQUEST_TIMEOUT_SECONDS,
+        max_retries=0,
+    )
+    assert client.model == "qwen3:4b" and client.provider == "ollama"
+    assert model_client.LOCAL_REQUEST_TIMEOUT_SECONDS > model_client.REQUEST_TIMEOUT_SECONDS
+
+
+def test_ollama_requests_omit_tool_choice_which_it_does_not_support() -> None:
+    message = SimpleNamespace(content="done", tool_calls=None)
+    sdk_client = Mock()
+    sdk_client.chat.completions.create.return_value = SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=None)
+    tools = [{"type": "function", "function": {"name": "list_files"}}]
+
+    model_client.ChatModelClient(sdk_client, "qwen3:4b", provider="ollama").complete([{"role": "user", "content": "hi"}], tools)
+
+    kwargs = sdk_client.chat.completions.create.call_args.kwargs
+    assert kwargs["tools"] == tools and "tool_choice" not in kwargs
+
+
+def test_ollama_endpoint_and_model_can_be_overridden(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
+    monkeypatch.setattr(model_client, "load_dotenv", lambda: None)
+    monkeypatch.setenv("OLLAMA_BASE_URL", "http://192.168.1.20:11434/v1/")
+    monkeypatch.setenv("OLLAMA_MODEL", "llama3.2:3b")
+    openai_factory = Mock(return_value=Mock())
+    monkeypatch.setattr(model_client, "OpenAI", openai_factory)
+
+    client = model_client.ChatModelClient.for_provider("ollama")
+
+    assert openai_factory.call_args.kwargs["base_url"] == "http://192.168.1.20:11434/v1"
+    assert client.model == "llama3.2:3b"
+
+
 def test_gemini_requires_a_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.setattr(model_client, "load_dotenv", lambda: None)

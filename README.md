@@ -90,6 +90,7 @@ Supported or integrated provider options include:
 | Nebius Token Factory | Intended inference provider with NVIDIA Nemotron |
 | Mock Provider | Offline demonstration and deterministic testing |
 | Google Gemini | Optional development integration |
+| Ollama (local) | Free live inference with an open model on your own machine; no API key |
 
 The active provider and model should be visible in the application.
 
@@ -243,6 +244,26 @@ Important distinction:
 
 Mock mode is therefore an offline demonstration of the execution workflow, not evidence of live AI inference.
 
+### Ollama — Free Local Inference
+
+Ollama runs an open model on your own computer and serves an OpenAI-compatible API, so OpsPilot can use a real model with no API key, account or billing.
+
+1. Install Ollama from [ollama.com](https://ollama.com) and keep it running.
+2. Pull a model that supports tool calling (check the **Tools** filter on Ollama's model library), for example:
+
+   ```bash
+   ollama pull qwen3:4b
+   ```
+
+3. In the app, open **AI provider**, choose **Ollama (local, free)** and click **Test connection**.
+
+Optional settings in `backend/.env`: `OLLAMA_MODEL` (default `qwen3:4b`) and `OLLAMA_BASE_URL` (default `http://localhost:11434/v1`).
+
+Notes:
+
+- Requests to Ollama wait up to 5 minutes, because small models on a laptop CPU can be slow.
+- A small local model reasons less reliably than a large hosted one such as Nemotron 3 Super; the patch-approval, verification and rollback safeguards still apply to every proposed change.
+
 ## Safety and Reliability
 
 OpsPilot is designed with safeguards around automated engineering operations.
@@ -368,6 +389,7 @@ OpsPilot/
 ## Current Limitations
 
 - Live Nebius Token Factory inference has not yet been verified.
+- Ollama support is implemented and unit-tested, but has not yet been verified end to end with a live local model.
 - Mock mode uses deterministic, rule-based decisions rather than live model reasoning.
 - The investigation tools operate within a controlled scope and are not intended to replace unrestricted production debugging.
 - Patch application is limited to the paths and operations explicitly allowed by the implementation.

@@ -143,6 +143,17 @@ def test_api_key_is_accepted_but_never_returned(client: TestClient) -> None:
     assert next(item for item in cleared["providers"] if item["name"] == "gemini")["ready"] is False
 
 
+def test_ollama_is_ready_without_a_key(client: TestClient) -> None:
+    response = client.put("/api/settings", json={"provider": "ollama", "model": "qwen3:4b"})
+
+    assert response.status_code == 200
+    ollama = next(item for item in response.json()["providers"] if item["name"] == "ollama")
+    assert ollama["ready"] is True and ollama["key_required"] is False and ollama["model"] == "qwen3:4b"
+    gemini = next(item for item in response.json()["providers"] if item["name"] == "gemini")
+    assert gemini["key_required"] is True
+    client.put("/api/settings", json={"provider": "mock"})
+
+
 @pytest.mark.parametrize(
     "body",
     [

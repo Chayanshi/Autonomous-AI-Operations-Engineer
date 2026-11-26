@@ -5,6 +5,7 @@
     python demo.py --read-only          # diagnose only, no patch tool offered
     python demo.py --live               # Nebius Token Factory (needs NEBIUS_API_KEY)
     python demo.py --live gemini        # Google Gemini (needs GEMINI_API_KEY)
+    python demo.py --live ollama        # local model via Ollama (free, no key; needs Ollama running)
     python demo.py --reset              # restore app.py to the committed baseline
     python demo.py --target profile_api # investigate another folder under targets/
 """
@@ -129,7 +130,10 @@ def print_report(report: dict[str, Any], mode_label: str, patch_paths: set[str])
     if report["model_error"]:
         print(f"Model error:   {report['model_error']['type']}: {report['model_error']['message']}")
     if report["stop_reason"] == "model_configuration_error":
-        print("Hint:          set NEBIUS_API_KEY or GEMINI_API_KEY in .env (see .env.example), or run without --live for mock mode.")
+        print(
+            "Hint:          set NEBIUS_API_KEY or GEMINI_API_KEY in .env (see .env.example), use --live ollama "
+            "for a free local model, or run without --live for mock mode."
+        )
 
 
 def _failure_lines_of(run: dict[str, Any]) -> list[str]:

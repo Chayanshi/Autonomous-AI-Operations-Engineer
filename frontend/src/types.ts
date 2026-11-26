@@ -20,7 +20,7 @@ export type Status = {
   limits: Limits
 }
 
-export type ProviderName = 'mock' | 'nebius' | 'gemini'
+export type ProviderName = 'mock' | 'nebius' | 'gemini' | 'ollama'
 
 export type Usage = { input_tokens: number; output_tokens: number; model_calls: number; usage_reported: boolean }
 
@@ -32,6 +32,7 @@ export type AiProvider = {
   default_model: string | null
   key_source: 'user' | 'environment' | null
   key_variable: string | null
+  key_required: boolean
   ready: boolean
 }
 

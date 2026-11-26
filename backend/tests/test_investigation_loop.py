@@ -286,6 +286,7 @@ def test_patch_tool_is_rejected_without_explicit_authorization() -> None:
     [
         '```json\n{"likely_root_cause": "raise in get_users", "recommended_next_action": "patch"}\n```',
         'Here is my assessment:\n{"likely_root_cause": "raise in get_users", "recommended_next_action": "patch"}',
+        '<think>Maybe {users} is None? Check {"x": 1}.</think>\n{"likely_root_cause": "raise in get_users", "recommended_next_action": "patch"}',
     ],
 )
 def test_fenced_or_prefixed_final_json_is_parsed(content: str) -> None:

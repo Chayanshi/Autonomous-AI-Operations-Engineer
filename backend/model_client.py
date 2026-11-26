@@ -1,7 +1,8 @@
 """OpenAI-compatible chat-completion client for the supported providers, separate from local tools.
 
-Nebius Token Factory and Google Gemini both expose an OpenAI-compatible chat API with tool calling,
-so one adapter serves both; a provider only changes the base URL, default model and key variable.
+Nebius Token Factory, Google Gemini and a local Ollama server all expose an OpenAI-compatible chat
+API with tool calling, so one adapter serves them all; a provider only changes the base URL,
+default model, key variable, whether a key is required and how long to wait for an answer.
 """
 
 from __future__ import annotations
@@ -17,6 +18,10 @@ from dotenv import load_dotenv
 DEFAULT_BASE_URL = "https://api.tokenfactory.nebius.com/v1"
 DEFAULT_MODEL = "nvidia/nemotron-3-super-120b-a12b"
 REQUEST_TIMEOUT_SECONDS = 45.0
+# A small model on a laptop CPU can take minutes per turn once the repository context grows.
+LOCAL_REQUEST_TIMEOUT_SECONDS = 300.0
+# Ollama ignores the key, but the OpenAI SDK refuses an empty one.
+LOCAL_PLACEHOLDER_KEY = "ollama"
 
 
 @dataclass(frozen=True)
@@ -28,6 +33,10 @@ class ProviderSpec:
     key_env: str
     base_url_env: str
     model_env: str
+    requires_key: bool = True
+    timeout_seconds: float = REQUEST_TIMEOUT_SECONDS
+    # Ollama's OpenAI-compatible API accepts `tools` but documents `tool_choice` as unsupported.
+    supports_tool_choice: bool = True
 
 
 PROVIDERS: dict[str, ProviderSpec] = {
@@ -42,6 +51,18 @@ PROVIDERS: dict[str, ProviderSpec] = {
         "GEMINI_API_KEY",
         "GEMINI_BASE_URL",
         "GEMINI_MODEL",
+    ),
+    "ollama": ProviderSpec(
+        "ollama",
+        "Ollama (local, free)",
+        "http://localhost:11434/v1",
+        "qwen3:4b",
+        "OLLAMA_API_KEY",
+        "OLLAMA_BASE_URL",
+        "OLLAMA_MODEL",
+        requires_key=False,
+        timeout_seconds=LOCAL_REQUEST_TIMEOUT_SECONDS,
+        supports_tool_choice=False,
     ),
 }
 
@@ -109,24 +130,28 @@ class ChatModelClient:
         spec = PROVIDERS[provider]
         key = api_key or environment_key(provider)
         if not key:
-            raise ModelConfigurationError(f"{spec.key_env} is required")
+            if spec.requires_key:
+                raise ModelConfigurationError(f"{spec.key_env} is required")
+            key = LOCAL_PLACEHOLDER_KEY
 
         base_url = os.environ.get(spec.base_url_env, spec.base_url).rstrip("/")
         sdk_client = OpenAI(
             api_key=key,
             base_url=base_url,
-            timeout=REQUEST_TIMEOUT_SECONDS,
+            timeout=spec.timeout_seconds,
             max_retries=0,
         )
         return cls(sdk_client=sdk_client, model=model or configured_model(provider), provider=provider, max_output_tokens=max_output_tokens)
 
     def complete(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> ModelTurn:
         options: dict[str, Any] = {"max_tokens": self.max_output_tokens} if self.max_output_tokens else {}
+        spec = PROVIDERS.get(self.provider)
+        if spec is None or spec.supports_tool_choice:
+            options["tool_choice"] = "auto"
         response = self._sdk_client.chat.completions.create(
             model=self.model,
             messages=messages,
             tools=tools,
-            tool_choice="auto",
             **options,
         )
         if not response.choices:

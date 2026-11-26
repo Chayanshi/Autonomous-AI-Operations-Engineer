@@ -109,7 +109,9 @@ export function AiWidget({ settings, open, locked, runUsage, onToggle, onSaved }
                 <span>
                   <span className="provider-title">
                     {item.label}
-                    <span className={`chip ${item.ready ? 'ok' : 'warn'}`}>{item.name === 'mock' ? 'offline' : item.ready ? 'key ready' : 'needs key'}</span>
+                    <span className={`chip ${item.ready ? 'ok' : 'warn'}`}>
+                      {item.name === 'mock' ? 'offline' : !item.key_required ? 'no key needed' : item.ready ? 'key ready' : 'needs key'}
+                    </span>
                   </span>
                   <small>{item.note}</small>
                 </span>
@@ -124,21 +126,27 @@ export function AiWidget({ settings, open, locked, runUsage, onToggle, onSaved }
                 <input value={model} onChange={(event) => setModel(event.target.value)} placeholder={selected.model ?? selected.default_model ?? ''} />
                 <small className="hint">Leave empty to keep {selected.model}. Default: {selected.default_model}.</small>
               </label>
-              <label className="field">
-                <span>API key</span>
-                <input
-                  type="password"
-                  autoComplete="off"
-                  value={apiKey}
-                  onChange={(event) => setApiKey(event.target.value)}
-                  placeholder={selected.key_source ? '•••••••• (saved, hidden)' : `Paste your ${selected.label} key`}
-                />
+              {selected.key_required ? (
+                <label className="field">
+                  <span>API key</span>
+                  <input
+                    type="password"
+                    autoComplete="off"
+                    value={apiKey}
+                    onChange={(event) => setApiKey(event.target.value)}
+                    placeholder={selected.key_source ? '•••••••• (saved, hidden)' : `Paste your ${selected.label} key`}
+                  />
+                  <small className="hint">
+                    {selected.key_source ? KEY_SOURCE_COPY[selected.key_source] : `Or set ${selected.key_variable} in backend/.env.`} The key is
+                    never shown again, saved to disk, or sent to the browser.
+                  </small>
+                </label>
+              ) : (
                 <small className="hint">
-                  {selected.key_source ? KEY_SOURCE_COPY[selected.key_source] : `Or set ${selected.key_variable} in backend/.env.`} The key is
-                  never shown again, saved to disk, or sent to the browser.
+                  No key needed. Ollama must be running with this model pulled (ollama pull {selected.model ?? selected.default_model}).
                 </small>
-              </label>
-              {selected.key_source === 'user' && (
+              )}
+              {selected.key_required && selected.key_source === 'user' && (
                 <button type="button" className="ghost small" onClick={removeKey}>
                   Remove my key
                 </button>
@@ -232,10 +240,10 @@ function explain(errorType: string): string {
   const hints: Record<string, string> = {
     AuthenticationError: 'the API key was rejected',
     PermissionDeniedError: 'access refused. For Gemini this usually means the Google project has no free tier and needs billing enabled in AI Studio',
-    NotFoundError: 'model name not found for this provider',
+    NotFoundError: 'model name not found for this provider (for Ollama: pull the model first)',
     RateLimitError: 'rate limit or quota exceeded',
-    APIConnectionError: 'could not reach the provider',
-    APITimeoutError: 'the provider took too long',
+    APIConnectionError: 'could not reach the provider (for Ollama: is the Ollama app running?)',
+    APITimeoutError: 'the provider took too long (local models on a CPU can be slow; try a smaller model)',
     BadRequestError: 'the provider rejected the request (often the model name)',
   }
   return hints[errorType] ? `${hints[errorType]} (${errorType})` : errorType

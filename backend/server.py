@@ -48,7 +48,7 @@ TERMINAL = "completed"
 
 
 class SettingsUpdate(BaseModel):
-    provider: Literal["mock", "nebius", "gemini"] | None = None
+    provider: Literal["mock", "nebius", "gemini", "ollama"] | None = None
     model: str | None = Field(default=None, max_length=100)
     api_key: str | None = Field(default=None, max_length=400)
     clear_key: bool = False

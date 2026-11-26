@@ -27,6 +27,7 @@ PROVIDER_NOTES = {
     "mock": "A pre-written script plays the AI. Free, offline and always available; uses no tokens.",
     "nebius": "NVIDIA Nemotron and other open models on Nebius Token Factory, billed to your Nebius account.",
     "gemini": "Google Gemini through its OpenAI-compatible API, billed to (or free tier of) your Google AI Studio key.",
+    "ollama": "An open model running on this computer through Ollama. Free, no key or account; slower on a laptop CPU. Install Ollama and pull a model with tool support first.",
 }
 
 
@@ -69,8 +70,11 @@ class AiSettings:
             return "user"
         return "environment" if environment_key(provider) else None
 
+    def key_required(self, provider: str) -> bool:
+        return provider != "mock" and PROVIDERS[provider].requires_key
+
     def ready(self, provider: str) -> bool:
-        return provider == "mock" or self.key_source(provider) is not None
+        return not self.key_required(provider) or self.key_source(provider) is not None
 
     def update(self, changes: dict[str, Any]) -> None:
         """Validate every change first, then apply them all at once."""
@@ -123,6 +127,7 @@ class AiSettings:
                     "default_model": None if name == "mock" else PROVIDERS[name].default_model,
                     "key_source": self.key_source(name),
                     "key_variable": None if name == "mock" else PROVIDERS[name].key_env,
+                    "key_required": self.key_required(name),
                     "ready": self.ready(name),
                 }
                 for name in PROVIDER_CHOICES
